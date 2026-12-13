@@ -1,0 +1,206 @@
+﻿
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta name="description" content="Little Link makes it easy to share files with a downloadable link and QR code.">
+    <meta name="keywords" content="Little Link, share files, file sharing, QR code file sharing">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="{{ request.url_root }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Little Link | Share files with a QR code">
+    <meta property="og:description" content="Upload a file and create a shareable download link and QR code with Little Link.">
+    <title>Little Link | File Sharing with QR Codes</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    
+</head>
+
+<body>
+    <div class="container">
+        <div class="sparkle">✳ ✦ ✨</div>
+        <h1>Little Link</h1>
+        <p class="subtitle">Little links, big connections 💚</p>
+
+        <div class="card">
+            <section id="authPanel" hidden>
+                <h2 id="authTitle">Log in to Little Link</h2>
+                <p id="authHint" style="margin: 8px 0 18px; color: #526565;">
+                    Create an account to keep track of your uploads.
+                </p>
+                <form id="authForm">
+                    <label for="authUsername">Username</label>
+                    <input class="auth-input" id="authUsername" name="username" autocomplete="username" required>
+                    <div id="registrationEmailField" hidden>
+                        <label for="authEmail">Recovery email</label>
+                        <input class="auth-input" id="authEmail" name="email" type="email" maxlength="254" autocomplete="email">
+                    </div>
+                    <label for="authPassword">Password</label>
+                    <div class="password-field">
+                        <input class="auth-input" id="authPassword" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
+                        <button class="password-toggle" id="passwordToggle" type="button" aria-controls="authPassword" aria-pressed="false">Show</button>
+                    </div>
+                    <button class="upload-btn" id="authSubmit" type="submit">Log In</button>
+                    <p id="authError" role="alert"></p>
+                </form>
+                <button type="button" class="secondary-btn" id="authToggle">Create account</button>
+                <button type="button" class="secondary-btn" id="forgotPasswordBtn">Forgot password?</button>
+                <button type="button" class="secondary-btn" id="continueAsGuest">Continue as guest</button>
+                <p class="auth-note">Passwords must be 8–128 characters. Verify your recovery email to reset a forgotten password. Email delivery requires SMTP configuration.</p>
+                <section id="recoveryPanel" hidden>
+                    <h3 id="recoveryTitle">Reset your password</h3>
+                    <form id="forgotForm">
+                        <label for="recoveryEmail">Account email</label>
+                        <input class="auth-input" id="recoveryEmail" type="email" maxlength="254" autocomplete="email" required>
+                        <button class="upload-btn" type="submit">Send reset link</button>
+                    </form>
+                    <form id="resetForm" hidden>
+                        <label for="newPassword">New password</label>
+                        <input class="auth-input" id="newPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+                        <button class="upload-btn" type="submit">Save new password</button>
+                    </form>
+                    <p id="recoveryMessage" role="status"></p>
+                    <button type="button" class="secondary-btn" id="recoveryBackBtn">Back to login</button>
+                </section>
+            </section>
+
+            <section id="appPanel">
+                <div class="account-bar">
+                    <span id="accountStatus">Using Little Link as a guest. Login is optional.</span>
+                    <div>
+                        <button type="button" class="secondary-btn" id="accountEmailBtn" hidden>Set recovery email</button>
+                        <button type="button" class="secondary-btn" id="accountLoginBtn">Log in</button>
+                        <button type="button" class="secondary-btn" id="logoutBtn" hidden>Log out</button>
+                    </div>
+                </div>
+                <form id="accountEmailForm" class="account-email-form" hidden>
+                    <label for="accountEmail">Recovery email</label>
+                    <div class="password-field">
+                        <input class="auth-input" id="accountEmail" type="email" maxlength="254" autocomplete="email" required>
+                        <button class="secondary-btn" type="submit">Save email</button>
+                    </div>
+                    <p id="accountEmailMessage" role="status"></p>
+                </form>
+            <div class="upload-icon">📂✨</div>
+            <h2>Share Your Files</h2>
+            <p style="margin-top: 8px; color: #718078;">
+                Upload files and create your own QR code!
+            </p>
+
+            <form id="uploadForm">
+                <div class="upload-area">
+                    <h3>☁️ Choose Files or One Folder</h3>
+                    <p style="margin-top: 8px;">
+                        Under 50 MB per upload. A folder is shared as one ZIP.
+                    </p>
+
+                    <label for="files" class="file-button">
+                        📂 Browse Files
+                    </label>
+                    <label for="folderFiles" class="file-button">
+                        🗂️ Choose One Folder
+                    </label>
+
+                    <input
+                        type="file"
+                        id="files"
+                        name="files"
+                        multiple
+                    >
+
+                    <input
+                        type="file"
+                        id="folderFiles"
+                        multiple
+                        webkitdirectory
+                        directory
+                    >
+
+                    <p id="fileNames">No files selected yet 🥺</p>
+                </div>
+
+                <label for="expiry">⏳ Link Expiry</label>
+
+                <select id="expiry" name="expiry_hours">
+                    <option value="1">1 Hour</option>
+                    <option value="6">6 Hours</option>
+                    <option value="24" selected>24 Hours</option>
+                    <option value="72">3 Days</option>
+                    <option value="168">7 Days</option>
+                </select>
+
+                <button
+                    type="submit"
+                    class="upload-btn"
+                    id="uploadBtn"
+                >
+                    ✨ Generate QR Code
+                </button>
+                <div id="progressContainer" hidden>
+                    <progress id="uploadProgress" max="100" value="0"></progress>
+                    <p id="progressText">Waiting to upload…</p>
+                </div>
+            </form>
+
+            <div class="scan-area">
+                <h3>Scan a QR Code</h3>
+                <p style="margin-top: 8px; color: #526565;">
+                    Use your camera or choose a QR image.
+                </p>
+                <button type="button" class="secondary-btn" id="scanBtn">Open QR Scanner</button>
+                <div id="reader" hidden></div>
+                <div id="scanResult" hidden>
+                    <p id="scanText"></p>
+                    <a id="openScannedLink" class="file-button" target="_blank" rel="noopener noreferrer" hidden>Open scanned link</a>
+                </div>
+            </div>
+
+            <div class="result" id="result">
+                <h2>🎉 Your QR Code</h2>
+
+                <img id="qrImage" alt="Your QR Code">
+
+                <div class="link-box" id="shareLink"></div>
+                <p id="expiryInfo"></p>
+
+                <button class="secondary-btn" id="copyBtn">
+                    🔗 Copy Link
+                </button>
+
+                <button class="secondary-btn" id="downloadBtn">
+                    ⬇️ Download QR
+                </button>
+                <div id="additionalResults" aria-live="polite"></div>
+            </div>
+            <section class="history-area">
+                <h2>My uploads</h2>
+                <p class="history-meta">Older uploads made before accounts were added won't appear in this list.</p>
+                <button type="button" class="secondary-btn" id="refreshHistory">Refresh list</button>
+                <div id="historyList" aria-live="polite">Loading your uploads…</div>
+            </section>
+            </section>
+        </div>
+
+        <p class="footer">
+            Made with 💚 and a little bit of magic ✨
+        </p>
+    </div>
+
+    <!-- Cute popup -->
+    <div class="popup-overlay" id="popupOverlay">
+        <div class="popup" id="popupBox">
+            <div class="popup-emoji" id="popupEmoji">🥳</div>
+            <h2 id="popupTitle">Yay!</h2>
+            <p id="popupMessage">Your files are ready!</p>
+            <button id="popupClose">Okay 💚</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
+
+
