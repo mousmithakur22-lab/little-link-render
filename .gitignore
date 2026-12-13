@@ -1,0 +1,17 @@
+# Local Python runtime files
+__pycache__/
+*.py[cod]
+/dist/
+/instance/
+
+# User uploads and local database must stay out of the source repository
+/uploads/
+/qr/
+little_link.db*
+.env
+.env.*
+.venv/
+
+# Editor scratch file
+tempCodeRunnerFile.py
+/little-link-deploy.zip
