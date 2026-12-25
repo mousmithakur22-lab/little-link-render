@@ -280,15 +280,170 @@ def queue_email_verification(user_id, email):
     send_email_verification(email, verify_url)
 
 
-# Home page
+# Installable web app
+@app.get("/install.webmanifest")
+def manifest():
+    return Response(app.json.dumps({
+        "id": "/", "start_url": "/", "scope": "/",
+        "name": "Little Link", "short_name": "Little Link",
+        "description": "Share files using expiring links and QR codes.",
+        "display": "standalone", "theme_color": "#102a2a", "background_color": "#f2ebdd",
+        "icons": [{"src": f"/app-icon/{n}.png", "sizes": f"{n}x{n}",
+                   "type": "image/png"} for n in (192, 512)]
+    }), mimetype="application/manifest+json")
+
+
+@app.get("/app-icon/<int:size>.png")
+def app_icon(size):
+    from PIL import Image, ImageDraw
+    if size not in (180, 192, 512):
+        return "", 404
+    img = Image.new("RGB", (1024, 1024), "#102a2a")
+    draw = ImageDraw.Draw(img)
+    for x, color in [(160, "#fffdf8"), (416, "#83ecd1")]:
+        draw.rounded_rectangle((x, 360, x+448, 664), 152, outline=color, width=68)
+    img = img.rotate(35, resample=Image.Resampling.BICUBIC, fillcolor="#102a2a")
+    buf = BytesIO()
+    img.resize((size, size), Image.Resampling.LANCZOS).save(buf, "PNG")
+    return Response(buf.getvalue(), mimetype="image/png",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/install-worker.js")
+def install_worker():
+    # Handle only offline launches. Never store user files, pages or API responses.
+    return Response("""
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.mode !== 'navigate' || req.method !== 'GET' ||
+      req.url !== self.location.origin + '/') return;
+  event.respondWith(fetch(req).catch(() => new Response(
+    '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>Little Link</title><body style="font:18px system-ui;text-align:center;padding:12vh 5vw;background:#f2ebdd;color:#102a2a">' +
+    '<h1>Little Link</h1><p>Connect to the internet to share files.</p><a href="/">Try again</a>',
+    {headers: {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}
+  )));
+});
+""", mimetype="application/javascript", headers={"Cache-Control": "no-cache"})
+
+
+INSTALL_HEAD = """
+<link rel="manifest" href="/install.webmanifest">
+<link rel="apple-touch-icon" href="/app-icon/180.png">
+<link rel="icon" type="image/png" href="/app-icon/192.png">
+<meta name="theme-color" content="#102a2a">
+<meta name="apple-mobile-web-app-title" content="Little Link">
+<style>
+  .container .subtitle:has(+ #install-app:not([hidden])) { margin-bottom: 14px; }
+  #install-app, #install-help button {
+    display:inline-flex; align-items:center; justify-content:center; gap:9px;
+    padding:11px 18px; border-radius:24px; font:600 15px system-ui;
+    background:#102a2a; color:#fffdf8; cursor:pointer;
+  }
+  #install-app { margin:0 auto 22px; }
+  #install-app:hover, #install-help button:hover { background:#205748; }
+  #install-app[hidden], #install-help [hidden], #install-help:not([open]) { display:none; }
+  #install-help { margin:auto; width:min(420px,90vw); padding:24px; border:0;
+    background:#fffdf8; color:#102a2a; border-radius:22px; text-align:left; font:16px/1.55 system-ui; }
+  #install-help h2 { font-size:21px; }
+  #install-help p { margin:15px 0; }
+  #install-help::backdrop { background:#102a2a88; }
+  #install-help form { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; }
+  #install-help button[type=submit] { background:#e6eee4; color:#102a2a; }
+  @media (display-mode: standalone) { #install-app { display:none; } }
+</style>
+<script>
+(() => {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/install-worker.js').catch(() => {});
+  }
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) return;
+  let pending;
+  let installed = false;
+  window.addEventListener('beforeinstallprompt', event => {
+    if (installed) return;
+    event.preventDefault();
+    pending = event;
+    const ready = document.getElementById('install-ready');
+    if (ready) ready.hidden = false;
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = document.getElementById('install-app');
+    const help = document.getElementById('install-help');
+    const ready = document.getElementById('install-ready');
+    if (!button || !help || !ready) return;
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const android = /Android/i.test(navigator.userAgent);
+    const platform = ios ? 'ios' : android ? 'android' : 'laptop';
+    help.querySelector('[data-device="' + platform + '"]').hidden = false;
+    ready.hidden = !pending;
+    button.hidden = false;
+    button.onclick = ready.onclick = async () => {
+      if (pending) {
+        const prompt = pending;
+        pending = null;
+        ready.hidden = true;
+        if (help.open) help.close();
+        try {
+          await prompt.prompt();
+          return;
+        } catch {
+          // The browser can withdraw an earlier install offer.
+        }
+      }
+      if (!help.open) help.showModal();
+    };
+    window.addEventListener('appinstalled', () => {
+      installed = true;
+      pending = null;
+      button.hidden = true;
+      help.close();
+    });
+  });
+})();
+</script>
+"""
+
+INSTALL_PANEL = """
+<button hidden type="button" id="install-app">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>
+  </svg>
+  Install Little Link
+</button>
+<dialog id="install-help" aria-labelledby="install-title">
+  <h2 id="install-title">Install Little Link</h2>
+  <div hidden data-device="android">
+    <p>Open this page in Chrome. Tap the three-dot menu, then <b>Add to Home screen</b> and <b>Install</b>.</p>
+  </div>
+  <div hidden data-device="ios">
+    <p>Open this page in Safari. Tap <b>Share</b>, then <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if shown and tap <b>Add</b>.</p>
+  </div>
+  <div hidden data-device="laptop">
+    <p><b>Chrome</b> &middot; Open the three-dot menu, choose <b>Cast, save, and share</b>, then <b>Install page as app</b>.</p>
+    <p><b>Edge</b> &middot; Select the install icon in the address bar, then choose <b>Install</b>.</p>
+    <p><b>Safari on Mac</b> &middot; Choose <b>File</b>, then <b>Add to Dock</b>.</p>
+  </div>
+  <form method="dialog">
+    <button hidden type="button" id="install-ready">Install now</button>
+    <button type="submit">Close</button>
+  </form>
+</dialog>
+"""
+
+
 @app.route("/")
 def home():
     csrf_token = session.get("_csrf_token") or new_csrf_token()
-    return render_template(
+    html = render_template(
         "index.html",
         csrf_token=csrf_token,
         username=session.get("username"),
     )
+    html = html.replace("</head>", INSTALL_HEAD + "</head>", 1)
+    return html.replace('<div class="card">', INSTALL_PANEL + '<div class="card">', 1)
 
 
 @app.route("/api/auth/status")
